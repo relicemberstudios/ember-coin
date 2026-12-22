@@ -1,0 +1,36 @@
+name: Windows x64 baseline build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  windows-x64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install MinGW and build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libtool autotools-dev automake cmake pkg-config bsdmainutils curl git g++-mingw-w64-x86-64-posix
+      - name: Build Windows dependencies
+        run: make -C depends -j2 HOST=x86_64-w64-mingw32
+      - name: Configure and compile
+        run: |
+          ./autogen.sh
+          CONFIG_SITE="$PWD/depends/x86_64-w64-mingw32/share/config.site" ./configure --prefix=/ --with-gui=qt5 --disable-tests --disable-bench
+          make -j2
+      - name: Stage baseline GUI
+        run: |
+          mkdir baseline
+          cp src/qt/*.exe baseline/
+          echo 'Upstream Blackcoin baseline only. Not an Ember wallet. Do not use with real funds.' > baseline/READ-ME.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blackcoin-baseline-windows-x64-not-ember
+          path: baseline/
+          if-no-files-found: error
